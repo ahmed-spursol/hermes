@@ -121,6 +121,22 @@ func TestProduct_WithOnResolved(t *testing.T) {
 	}
 }
 
+func TestProduct_PanicsOnWiringMistakes(t *testing.T) {
+	for name, build := range map[string]func(){
+		"nil catalog":  func() { Product(nil) },
+		"empty header": func() { Product(productCatalog(t), WithConsumerHeader(" ")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected a panic at setup")
+				}
+			}()
+			build()
+		})
+	}
+}
+
 func TestProduct_WithConsumerHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

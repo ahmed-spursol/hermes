@@ -56,18 +56,23 @@ type ProductCatalog struct {
 	products map[string]Product
 }
 
-// ParseProductCatalog reads "consumer=product,consumer=product". Product
-// names are case-insensitive and must be one of known; a consumer may appear
-// once. At least one known product is required, so a typo in the
-// configuration fails here instead of mapping a consumer to a product the
-// service does not handle.
+// ParseProductCatalog reads "consumer=product,consumer=product". A product
+// name in s matches one of known regardless of case, and the catalog stores
+// that known value exactly as given, so a resolved product always equals the
+// service's own constant. A consumer may appear once. At least one known
+// product is required, so a typo in the configuration fails here instead of
+// mapping a consumer to a product the service does not handle.
 func ParseProductCatalog(s string, known ...Product) (*ProductCatalog, error) {
 	if len(known) == 0 {
 		return nil, errors.New("no known products given")
 	}
-	allowed := make(map[Product]bool, len(known))
+	allowed := make(map[string]Product, len(known))
 	for _, p := range known {
-		allowed[Product(strings.ToLower(string(p)))] = true
+		key := strings.ToLower(string(p))
+		if prev, dup := allowed[key]; dup && prev != p {
+			return nil, fmt.Errorf("known products %q and %q differ only in case", prev, p)
+		}
+		allowed[key] = p
 	}
 
 	products := make(map[string]Product)
@@ -81,8 +86,8 @@ func ParseProductCatalog(s string, known ...Product) (*ProductCatalog, error) {
 		if !ok || consumer == "" {
 			return nil, fmt.Errorf("%q is not consumer=product", pair)
 		}
-		p := Product(strings.ToLower(strings.TrimSpace(value)))
-		if !allowed[p] {
+		p, ok := allowed[strings.ToLower(strings.TrimSpace(value))]
+		if !ok {
 			return nil, fmt.Errorf("consumer %q maps to unknown product %q (want one of %v)", consumer, value, known)
 		}
 		if _, dup := products[consumer]; dup {

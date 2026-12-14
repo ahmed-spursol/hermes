@@ -31,6 +31,26 @@ func TestParseProductCatalog(t *testing.T) {
 	}
 }
 
+// A resolved product must equal the service's own constant, whatever case
+// the constant or the configuration uses.
+func TestParseProductCatalog_ReturnsTheKnownConstant(t *testing.T) {
+	const mixed Product = "Retail"
+	c, err := ParseProductCatalog("web=RETAIL,app=retail", mixed)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, consumer := range []string{"web", "app"} {
+		if got, _ := c.ProductFor(consumer); got != mixed {
+			t.Errorf("ProductFor(%q) = %q, want the constant %q", consumer, got, mixed)
+		}
+	}
+
+	if _, err := ParseProductCatalog("web=retail", "Retail", "retail"); err == nil ||
+		!strings.Contains(err.Error(), "differ only in case") {
+		t.Errorf("case-only duplicate known products: error = %v", err)
+	}
+}
+
 func TestParseProductCatalog_Errors(t *testing.T) {
 	tests := map[string]string{
 		"web":                   `"web" is not consumer=product`,

@@ -3,6 +3,7 @@ package ginmw
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,10 +35,19 @@ func WithConsumerHeader(name string) Option {
 // On success the product is attached to the request's context.Context
 // (tenancy.ProductFromContext) and set on the Gin context under
 // ProductContextKey.
+//
+// Product panics if catalog is nil or the consumer header is empty: both
+// are wiring mistakes that would otherwise reject every request at runtime.
 func Product(catalog *tenancy.ProductCatalog, opts ...Option) gin.HandlerFunc {
+	if catalog == nil {
+		panic("ginmw.Product: nil product catalog")
+	}
 	cfg := config{onError: defaultProductErrorHandler, consumerHeader: tenancy.ConsumerHeader}
 	for _, o := range opts {
 		o(&cfg)
+	}
+	if strings.TrimSpace(cfg.consumerHeader) == "" {
+		panic("ginmw.Product: empty consumer header name")
 	}
 
 	return func(c *gin.Context) {

@@ -47,14 +47,21 @@ const (
 products, err := tenancy.LoadProductCatalogFromEnv(Retail, Wholesale) // CONSUMER_PRODUCTS=web=retail,partner=wholesale
 
 api.Use(ginmw.Tenant(catalog, ginmw.WithErrorHandler(apperror.Respond)))
-api.Use(ginmw.Product(products, ginmw.WithErrorHandler(apperror.Respond)))
+api.Use(ginmw.Product(products)) // 401 / 403 {"error": "..."}; see Errors to use your own format
 
-p, ok := tenancy.ProductFromContext(ctx)
+p, ok := tenancy.ProductFromContext(ctx) // equals Retail or Wholesale exactly
 ```
+
+If you pass `WithErrorHandler` to `ginmw.Product`, the handler must recognise the consumer
+errors: `ClientMessage` does not, so a handler built only on it would answer them with an
+empty 400. See [Errors](#errors).
 
 - A product not passed to `LoadProductCatalogFromEnv`, a consumer listed twice or an empty
   `CONSUMER_PRODUCTS` fails startup.
-- Consumer names match exactly, as the gateway sends them. Product names are case-insensitive.
+- Consumer names match exactly, as the gateway sends them. Product names in
+  `CONSUMER_PRODUCTS` match the known products regardless of case, and a resolved product is
+  always the known value exactly as the service declared it.
+- `ginmw.Product` panics at setup on a nil catalog or an empty header name.
 - `ginmw.Product` reads `X-Consumer-Username` by default; pass `ginmw.WithConsumerHeader` if
   your gateway uses another header.
 - A request with no consumer fails with `tenancy.ErrNoConsumer`; one whose consumer is not
